@@ -31,3 +31,5 @@ benchmark*.txt
 # Secrets
 .env
 .env.*
+
+.build
