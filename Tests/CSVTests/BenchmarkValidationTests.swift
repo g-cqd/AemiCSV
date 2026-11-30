@@ -1,4 +1,4 @@
-import CSVCoder
+import CSV
 import CSVCoderTestFixtures
 import Foundation
 import Testing

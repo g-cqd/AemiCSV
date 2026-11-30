@@ -8,7 +8,7 @@
 import Foundation
 import Testing
 
-@testable import CSVCoder
+@testable import CSV
 
 @Suite("CSVDecoder RFC 4180 Tests")
 struct CSVDecoderRFC4180Tests {

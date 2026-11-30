@@ -8,7 +8,7 @@
 
 import Testing
 
-@testable import CSVCoder
+@testable import CSV
 
 @Suite("FieldScan")
 struct FieldScanTests {

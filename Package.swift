@@ -4,7 +4,7 @@ import CompilerPluginSupport
 import PackageDescription
 
 let package = Package(
-    name: "CSVCoder",
+    name: "AemiCSV",
     platforms: [
         .iOS(.v18),
         .macOS(.v15),
@@ -14,23 +14,23 @@ let package = Package(
     ],
     products: [
         .library(
-            name: "CSVCoder",
-            targets: ["CSVCoder"]
+            name: "CSV",
+            targets: ["CSV"]
         )
     ],
     dependencies: [
-        .package(url: "https://github.com/Aemi-Studio/aemi.git", revision: "7aca98cb8cccc833cbfd19f0fee50d29c69df163"),
+        .package(url: "https://github.com/g-cqd/Aemi.git", revision: "3086356640a9d5128a5fb460058c84c8ef1e7530"),
         .package(url: "https://github.com/swiftlang/swift-docc-plugin", from: "1.5.0"),
         .package(url: "https://github.com/google/swift-benchmark", from: "0.1.2"),
         .package(url: "https://github.com/swiftlang/swift-syntax.git", "600.0.1"..<"700.0.0"),
     ],
     targets: [
         .target(
-            name: "CSVCoder",
+            name: "CSV",
             dependencies: [
                 "CSVCoderMacros",
-                .product(name: "AemiKernel", package: "aemi"),
-                .product(name: "AemiKernels", package: "aemi"),
+                .product(name: "AemiKernel", package: "Aemi"),
+                .product(name: "AemiKernels", package: "Aemi"),
             ],
             swiftSettings: [
                 .strictMemorySafety()
@@ -40,7 +40,7 @@ let package = Package(
         .macro(
             name: "CSVCoderMacros",
             dependencies: [
-                .product(name: "AemiMacroSupport", package: "aemi"),
+                .product(name: "AemiMacroSupport", package: "Aemi"),
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
                 .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
                 .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
@@ -54,8 +54,8 @@ let package = Package(
         ),
 
         .testTarget(
-            name: "CSVCoderTests",
-            dependencies: ["CSVCoder", "CSVCoderTestFixtures"]
+            name: "CSVTests",
+            dependencies: ["CSV", "CSVCoderTestFixtures"]
         ),
         .testTarget(
             name: "CSVCoderMacrosTests",
@@ -68,7 +68,7 @@ let package = Package(
         .executableTarget(
             name: "CSVCoderBenchmarks",
             dependencies: [
-                "CSVCoder",
+                "CSV",
                 "CSVCoderTestFixtures",
                 .product(name: "Benchmark", package: "swift-benchmark"),
             ]

@@ -1,5 +1,5 @@
 import Benchmark
-import CSVCoder
+import CSV
 import CSVCoderTestFixtures
 import Foundation
 

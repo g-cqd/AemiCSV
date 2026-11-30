@@ -9,7 +9,7 @@
 import Foundation
 import Testing
 
-@testable import CSVCoder
+@testable import CSV
 
 @Suite("CSVConcurrency Stress Tests")
 struct CSVConcurrencyStressTests {

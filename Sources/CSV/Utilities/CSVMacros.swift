@@ -2,7 +2,7 @@
 //  CSVMacros.swift
 //  CSVCoder
 //
-//  Public macro declarations for CSVCoder.
+//  Public macro declarations for CSV.
 //
 
 /// Declares that a struct represents a single CSV row, generating the

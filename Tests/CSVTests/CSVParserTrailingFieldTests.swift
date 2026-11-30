@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import CSVCoder
+@testable import CSV
 
 /// The last field after a final delimiter.
 ///
