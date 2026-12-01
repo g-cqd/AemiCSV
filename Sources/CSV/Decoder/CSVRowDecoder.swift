@@ -1,11 +1,12 @@
+import AemiJSON
+import Foundation
+
 //
 //  CSVRowDecoder.swift
 //  CSVCoder
 //
 //  Implements the Decoder protocol for CSV row decoding.
 //
-
-import Foundation
 
 // MARK: - CSVRowDecoder
 
@@ -276,7 +277,7 @@ struct CSVKeyedDecodingContainer<Key: CodingKey>: KeyedDecodingContainerProtocol
                             location: makeLocation(for: key),
                         )
                     }
-                    return try JSONDecoder().decode(T.self, from: data)
+                    return try AemiJSON.JSONDecoder().decode(T.self, from: [UInt8](data))
                 }
 
             case .error:
@@ -376,9 +377,9 @@ struct CSVKeyedDecodingContainer<Key: CodingKey>: KeyedDecodingContainerProtocol
                         location: makeLocation(for: key),
                     )
                 }
-                let jsonDecoder = JSONDecoder()
+                let jsonDecoder = AemiJSON.JSONDecoder()
                 // Create a wrapper that returns a keyed container from JSON
-                let jsonContainer = try jsonDecoder.decode(NestedJSONContainer<NestedKey>.self, from: jsonData)
+                let jsonContainer = try jsonDecoder.decode(NestedJSONContainer<NestedKey>.self, from: [UInt8](jsonData))
                 return KeyedDecodingContainer(jsonContainer.container)
         }
     }

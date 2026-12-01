@@ -22,6 +22,7 @@ let package = Package(
         .package(url: "https://github.com/g-cqd/Aemi.git", revision: "3086356640a9d5128a5fb460058c84c8ef1e7530"),
         .package(url: "https://github.com/swiftlang/swift-docc-plugin", from: "1.5.0"),
         .package(url: "https://github.com/google/swift-benchmark", from: "0.1.2"),
+        .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "2c1f0a184469a1f9153ade805f82c0d5ba750038"),
         .package(url: "https://github.com/swiftlang/swift-syntax.git", "600.0.1"..<"700.0.0"),
     ],
     targets: [
@@ -31,6 +32,8 @@ let package = Package(
                 "CSVCoderMacros",
                 .product(name: "AemiKernel", package: "Aemi"),
                 .product(name: "AemiKernels", package: "Aemi"),
+
+                .product(name: "AemiJSON", package: "AemiJSON"),
             ],
             swiftSettings: [
                 .strictMemorySafety()

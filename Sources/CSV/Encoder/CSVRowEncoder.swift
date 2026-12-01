@@ -1,11 +1,12 @@
+import AemiJSON
+import Foundation
+
 //
 //  CSVRowEncoder.swift
 //  CSVCoder
 //
 //  Implements the Encoder protocol for CSV row encoding.
 //
-
-import Foundation
 
 // MARK: - CSVRowEncoder
 
@@ -200,18 +201,15 @@ nonisolated struct CSVKeyedEncodingContainer<Key: CodingKey>: KeyedEncodingConta
         maxBytes: Int,
         key: String,
     ) throws -> String {
-        let jsonEncoder = JSONEncoder()
-        jsonEncoder.outputFormatting = [.sortedKeys]
-        let jsonData = try jsonEncoder.encode(value)
-        guard jsonData.count <= maxBytes else {
+        var jsonEncoder = AemiJSON.JSONEncoder()
+        jsonEncoder.options.keyOrder = .sorted
+        let jsonBytes = try jsonEncoder.encodeToBytes(value)
+        guard jsonBytes.count <= maxBytes else {
             throw CSVEncodingError.invalidValue(
-                "Nested JSON for key '\(key)' exceeds \(maxBytes) byte limit (got \(jsonData.count))"
+                "Nested JSON for key '\(key)' exceeds \(maxBytes) byte limit (got \(jsonBytes.count))"
             )
         }
-        guard let jsonString = String(data: jsonData, encoding: .utf8) else {
-            throw CSVEncodingError.invalidValue("Failed to encode nested type as JSON for key '\(key)'")
-        }
-        return jsonString
+        return String(decoding: jsonBytes, as: UTF8.self)
     }
 
     mutating func nestedContainer<NestedKey: CodingKey>(
