@@ -7,13 +7,11 @@
   },
   "swift": {
     "versions": [
-      "6.4.1",
-      "6.3.3"
+      "6.4.1"
     ],
     "matrix": [
       "macos-debug"
-    ],
-    "xcode": "26.6"
+    ]
   },
   "checks": {
     "macos-release": [
@@ -60,7 +58,7 @@
   "commands": [
     {
       "id": "tla-models",
-      "title": "Verification · TLA+ Models",
+      "title": "Verification \u00b7 TLA+ Models",
       "tla": {
         "models": "Formal"
       },
