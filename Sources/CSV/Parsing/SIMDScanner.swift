@@ -80,15 +80,6 @@ struct SIMDScanner: Sendable {
         let lastCompleteRowEnd: Int
     }
 
-    /// Scans a buffer for structural CSV characters using SIMD.
-    ///
-    /// Returns positions of all quotes, delimiters, and newlines.
-    ///
-    /// - Parameters:
-    ///   - buffer: Pointer to UTF-8 bytes.
-    ///   - count: Number of bytes to scan.
-    ///   - delimiter: The field delimiter byte (default comma).
-    /// - Returns: Array of structural positions sorted by offset.
     /// Streams structural byte positions via `CAemiKernels/adf_csv_stage1` (64B NEON / AVX2 / SSE2),
     /// returning whether scanning ended inside an open quote.
     @inline(__always)
