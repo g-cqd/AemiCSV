@@ -8,16 +8,15 @@ this table will be updated.
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in CSVCoder, please report it
-privately via GitHub's "Report a vulnerability" form on the repository
-Security tab, or open an issue prefixed with `[SECURITY]` if private
+If you discover a security vulnerability in AemiCSV, please report it
+privately via [GitHub Security Advisories](https://github.com/g-cqd/AemiCSV/security/advisories/new), or open an issue prefixed with `[SECURITY]` if private
 reporting is unavailable.
 
 We aim to acknowledge reports within 48 hours.
 
 ## Security Considerations
 
-CSVCoder is designed to handle untrusted CSV input safely. Defences in depth:
+AemiCSV is designed to handle untrusted CSV input safely. Defences in depth:
 
 - **Memory-mapped reads**: file-backed inputs use
   `Data(contentsOf:options: .mappedIfSafe)`, avoiding full loads of large

@@ -6,7 +6,7 @@ Contributions are welcome! This document outlines how to contribute to CSVCoder.
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/g-cqd/CSVCoder.git
+   git clone https://github.com/g-cqd/AemiCSV.git
    cd CSVCoder
    ```
 

@@ -35,7 +35,7 @@ Add CSVCoder to your `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/g-cqd/CSVCoder.git", from: "1.0.0")
+    .package(url: "https://github.com/g-cqd/AemiCSV.git", from: "1.0.0")
 ]
 ```
 
@@ -46,7 +46,7 @@ Or in Xcode: File → Add Package Dependencies → Enter the repository URL.
 ### Encoding
 
 ```swift
-import CSVCoder
+import CSV
 
 struct Person: Codable {
     let name: String
@@ -70,7 +70,7 @@ let csvString = try encoder.encodeToString(people)
 ### Decoding
 
 ```swift
-import CSVCoder
+import CSV
 
 let csvData = """
 name,age,email
