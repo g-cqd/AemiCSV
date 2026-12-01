@@ -25,19 +25,9 @@ enum SWARUtils: Sendable {
     }
 
     /// Returns a mask whose lowest set byte is the first byte equal to the target: aemi's `SWAR.equals`.
-    ///
-    /// Exact for "is there a match" and for the lowest match, and nothing else: the borrow out of a zero byte also flags the
-    /// byte above it when that byte is 0x01, so do not count its set bits. Use ``exactMatchMask(_:target:)`` to count.
     @inline(__always)
     static func findByte(_ word: UInt64, target: UInt8) -> UInt64 {
         SWAR.equals(word, target)
-    }
-
-    /// Returns a mask with the high bit set in exactly the bytes equal to the target: aemi's `SWAR.equalLanes` (no byte
-    /// influences its neighbour; one operation dearer than ``findByte(_:target:)``).
-    @inline(__always)
-    static func exactMatchMask(_ word: UInt64, target: UInt8) -> UInt64 {
-        SWAR.equalLanes(word, target)
     }
 
     /// Checks if any byte in the word matches any of the four targets.
@@ -51,28 +41,14 @@ enum SWARUtils: Sendable {
     @inline(__always)
     static func firstMatchIndex(_ mask: UInt64) -> Int? {
         guard mask != 0 else { return nil }
-        // Each match sets the high bit of its byte (0x80 pattern)
-        // Divide by 8 to convert bit position to byte position
         return mask.trailingZeroBitCount / 8
     }
 
     /// Loads 8 bytes from buffer as a UInt64 (little-endian).
-    ///
-    /// Uses unaligned load to avoid alignment requirements.
     @inline(__always)
     static func load(_ buffer: UnsafePointer<UInt8>) -> UInt64 {
         unsafe UnsafeRawPointer(buffer).loadUnaligned(as: UInt64.self)
     }
-}
-
-// MARK: - SIMD Loading
-
-/// Loads 64 bytes from a buffer into a SIMD64 vector.
-///
-/// Package-internal for use by SIMDScanner and its extensions.
-@inline(__always)
-func loadSIMD64(from buffer: UnsafePointer<UInt8>) -> SIMD64<UInt8> {
-    unsafe UnsafeRawPointer(buffer).loadUnaligned(as: SIMD64<UInt8>.self)
 }
 
 // MARK: - SIMDScanner
@@ -113,18 +89,16 @@ struct SIMDScanner: Sendable {
     ///   - count: Number of bytes to scan.
     ///   - delimiter: The field delimiter byte (default comma).
     /// - Returns: Array of structural positions sorted by offset.
+    /// Streams structural byte positions via `CAemiKernels/adf_csv_stage1` (64B NEON / AVX2 / SSE2),
+    /// returning whether scanning ended inside an open quote.
     @inline(__always)
-    static func scanStructural(
+    private static func forEachStage1(
         buffer: UnsafePointer<UInt8>,
         count: Int,
-        delimiter: UInt8 = comma,
-    ) -> [StructuralPosition] {
-        guard count > 0 else { return [] }
-        var positions: [StructuralPosition] = []
-        positions.reserveCapacity(count / 32)
-
-        // Delegate to `CAemiKernels/adf_csv_stage1` (64B NEON / AVX2 / SSE2 bitmask extraction,
-        // ~7.7 GB/s on Apple Silicon — eliminates the 64-iteration Swift `SIMDMask` loop).
+        delimiter: UInt8,
+        mode: AemiKernels.CSVStage1Mode,
+        visit: (Int, UInt8) -> Void
+    ) -> Bool {
         var scratch = [UInt32](repeating: 0, count: 4096)
         var inQuote: UInt8 = 0
         var offset = 0
@@ -136,7 +110,7 @@ struct SIMDScanner: Sendable {
                     count: count - offset,
                     delimiter: delimiter,
                     quote: quote,
-                    mode: .allStructural,
+                    mode: mode,
                     offsetBase: 0,
                     into: outBase,
                     capacity: outBuf.count,
@@ -145,10 +119,26 @@ struct SIMDScanner: Sendable {
             }
             for k in 0..<written {
                 let pos = offset + Int(scratch[k])
-                unsafe positions.append(StructuralPosition(offset: pos, byte: buffer[pos]))
+                unsafe visit(pos, buffer[pos])
             }
             guard consumed > 0 else { break }
             offset += consumed
+        }
+        return inQuote != 0
+    }
+
+    @inline(__always)
+    static func scanStructural(
+        buffer: UnsafePointer<UInt8>,
+        count: Int,
+        delimiter: UInt8 = comma,
+    ) -> [StructuralPosition] {
+        guard count > 0 else { return [] }
+        var positions: [StructuralPosition] = []
+        positions.reserveCapacity(count / 32)
+        _ = unsafe forEachStage1(buffer: buffer, count: count, delimiter: delimiter, mode: .allStructural) {
+            pos, byte in
+            positions.append(StructuralPosition(offset: pos, byte: byte))
         }
         return positions
     }
@@ -165,48 +155,25 @@ struct SIMDScanner: Sendable {
         }
         var rowStarts: [Int] = [startOffset]
         var lastNewlineEnd = 0
-        var scratch = [UInt32](repeating: 0, count: 4096)
-        var inQuote: UInt8 = 0
-        var offset = 0
-
-        while offset < count {
-            let (written, consumed) = scratch.withUnsafeMutableBufferPointer { outBuf in
-                guard let outBase = outBuf.baseAddress else { return (0, 0) }
-                return unsafe AemiKernels.csvStage1(
-                    base: buffer.advanced(by: offset),
-                    count: count - offset,
-                    delimiter: delimiter,
-                    quote: quote,
-                    mode: .unquotedOnly,
-                    offsetBase: 0,
-                    into: outBase,
-                    capacity: outBuf.count,
-                    inQuote: &inQuote
-                )
+        let endsInQuote = unsafe forEachStage1(
+            buffer: buffer, count: count, delimiter: delimiter, mode: .unquotedOnly
+        ) { pos, byte in
+            guard byte == cr || byte == lf else { return }
+            var endOffset = pos
+            if byte == cr, pos + 1 < count, unsafe buffer[pos + 1] == lf {
+                endOffset = pos + 1
             }
-            for k in 0..<written {
-                let pos = offset + Int(scratch[k])
-                let byte = unsafe buffer[pos]
-                guard byte == cr || byte == lf else { continue }
-                var endOffset = pos
-                if byte == cr, pos + 1 < count, unsafe buffer[pos + 1] == lf {
-                    endOffset = pos + 1
-                }
-                if byte == lf, pos > 0, unsafe buffer[pos - 1] == cr {
-                    continue
-                }
-                lastNewlineEnd = endOffset + 1
-                if lastNewlineEnd < count {
-                    rowStarts.append(startOffset + lastNewlineEnd)
-                }
+            if byte == lf, pos > 0, unsafe buffer[pos - 1] == cr {
+                return
             }
-            guard consumed > 0 else { break }
-            offset += consumed
+            lastNewlineEnd = endOffset + 1
+            if lastNewlineEnd < count {
+                rowStarts.append(startOffset + lastNewlineEnd)
+            }
         }
-
         return RowBoundaries(
             rowStarts: rowStarts,
-            endsInQuote: inQuote != 0,
+            endsInQuote: endsInQuote,
             lastCompleteRowEnd: startOffset + lastNewlineEnd,
         )
     }
