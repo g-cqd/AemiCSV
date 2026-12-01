@@ -119,174 +119,113 @@ struct SIMDScanner: Sendable {
         count: Int,
         delimiter: UInt8 = comma,
     ) -> [StructuralPosition] {
+        guard count > 0 else { return [] }
         var positions: [StructuralPosition] = []
-        // Empirically ~1 structural per 32 bytes for typical CSV with average
-        // field widths.  The array will grow if needed; cache locality matters
-        // more than avoiding one realloc on text-heavy data.
         positions.reserveCapacity(count / 32)
 
+        // Delegate to `CAemiKernels/adf_csv_stage1` (64B NEON / AVX2 / SSE2 bitmask extraction,
+        // ~7.7 GB/s on Apple Silicon — eliminates the 64-iteration Swift `SIMDMask` loop).
+        var scratch = [UInt32](repeating: 0, count: 4096)
+        var inQuote: UInt8 = 0
         var offset = 0
-
-        // Process 64 bytes at a time using SIMD
-        while offset + 64 <= count {
-            let chunk = unsafe loadSIMD64(from: buffer.advanced(by: offset))
-
-            // Create comparison masks
-            let quoteVec = SIMD64<UInt8>(repeating: quote)
-            let delimVec = SIMD64<UInt8>(repeating: delimiter)
-            let crVec = SIMD64<UInt8>(repeating: cr)
-            let lfVec = SIMD64<UInt8>(repeating: lf)
-
-            // Compare and get masks
-            let quoteMask = chunk .== quoteVec
-            let delimMask = chunk .== delimVec
-            let crMask = chunk .== crVec
-            let lfMask = chunk .== lfVec
-
-            // Combine all structural masks
-            let structuralMask = quoteMask .| delimMask .| crMask .| lfMask
-
-            // SIMDMask's underlying storage is not directly exposed as a
-            // bit-packed `UInt64`, and the alternatives (per-lane bit
-            // construction via `unsafeBitCast` over `SIMD64<Int8>` + a series
-            // of ANDs) measured no faster than the simple loop on Apple
-            // silicon.  Keep the loop for portability; revisit when stdlib
-            // gains a stable `bitPattern` accessor.
-            for i in 0..<64 where structuralMask[i] {
-                unsafe positions.append(StructuralPosition(offset: offset + i, byte: buffer[offset + i]))
-            }
-
-            offset += 64
-        }
-
-        // SWAR fallback for 8-63 remaining bytes
-        while offset + 8 <= count {
-            let word = unsafe SWARUtils.load(buffer.advanced(by: offset))
-            if SWARUtils.hasAnyByte(word, quote, delimiter, cr, lf) {
-                // Found structural byte, scan individually
-                for i in 0..<8 {
-                    let byte = unsafe buffer[offset + i]
-                    if byte == quote || byte == delimiter || byte == cr || byte == lf {
-                        positions.append(StructuralPosition(offset: offset + i, byte: byte))
-                    }
-                }
-            }
-            offset += 8
-        }
-
-        // Scalar fallback for remaining 0-7 bytes
         while offset < count {
-            let byte = unsafe buffer[offset]
-            if byte == quote || byte == delimiter || byte == cr || byte == lf {
-                positions.append(StructuralPosition(offset: offset, byte: byte))
+            let (written, consumed) = scratch.withUnsafeMutableBufferPointer { outBuf in
+                guard let outBase = outBuf.baseAddress else { return (0, 0) }
+                return unsafe AemiKernels.csvStage1(
+                    base: buffer.advanced(by: offset),
+                    count: count - offset,
+                    delimiter: delimiter,
+                    quote: quote,
+                    mode: .allStructural,
+                    offsetBase: 0,
+                    into: outBase,
+                    capacity: outBuf.count,
+                    inQuote: &inQuote
+                )
             }
-            offset += 1
+            for k in 0..<written {
+                let pos = offset + Int(scratch[k])
+                unsafe positions.append(StructuralPosition(offset: pos, byte: buffer[pos]))
+            }
+            guard consumed > 0 else { break }
+            offset += consumed
         }
-
         return positions
     }
 
-    /// Finds row boundaries in a buffer, accounting for quoted fields.
-    ///
-    /// Uses SIMD scanning followed by state machine for quote tracking.
-    ///
-    /// - Parameters:
-    ///   - buffer: Pointer to UTF-8 bytes.
-    ///   - count: Number of bytes to scan.
-    ///   - delimiter: The field delimiter byte.
-    ///   - startOffset: Global offset (for reporting absolute positions).
-    /// - Returns: Row boundary information.
+    /// Finds row boundaries in a buffer, accounting for quoted fields via 64-bit SIMD prefix-XOR (`csvStage1`).
     static func findRowBoundaries(
         buffer: UnsafePointer<UInt8>,
         count: Int,
         delimiter: UInt8 = comma,
         startOffset: Int = 0,
     ) -> RowBoundaries {
-        // Fast path: scan for structural characters
-        let structural = unsafe scanStructural(buffer: buffer, count: count, delimiter: delimiter)
-
+        guard count > 0 else {
+            return RowBoundaries(rowStarts: [startOffset], endsInQuote: false, lastCompleteRowEnd: startOffset)
+        }
         var rowStarts: [Int] = [startOffset]
-        var inQuotes = false
         var lastNewlineEnd = 0
+        var scratch = [UInt32](repeating: 0, count: 4096)
+        var inQuote: UInt8 = 0
+        var offset = 0
 
-        for pos in structural {
-            if pos.isQuote {
-                inQuotes.toggle()
-            } else if !inQuotes, pos.isNewline {
-                // Found row boundary
-                var endOffset = pos.offset
-
-                // Handle CRLF as single newline
-                if pos.byte == cr, pos.offset + 1 < count, unsafe buffer[pos.offset + 1] == lf {
-                    endOffset = pos.offset + 1
+        while offset < count {
+            let (written, consumed) = scratch.withUnsafeMutableBufferPointer { outBuf in
+                guard let outBase = outBuf.baseAddress else { return (0, 0) }
+                return unsafe AemiKernels.csvStage1(
+                    base: buffer.advanced(by: offset),
+                    count: count - offset,
+                    delimiter: delimiter,
+                    quote: quote,
+                    mode: .unquotedOnly,
+                    offsetBase: 0,
+                    into: outBase,
+                    capacity: outBuf.count,
+                    inQuote: &inQuote
+                )
+            }
+            for k in 0..<written {
+                let pos = offset + Int(scratch[k])
+                let byte = unsafe buffer[pos]
+                guard byte == cr || byte == lf else { continue }
+                var endOffset = pos
+                if byte == cr, pos + 1 < count, unsafe buffer[pos + 1] == lf {
+                    endOffset = pos + 1
                 }
-
-                // Skip if this is the LF of a CRLF we already processed
-                if pos.byte == lf, pos.offset > 0, unsafe buffer[pos.offset - 1] == cr {
+                if byte == lf, pos > 0, unsafe buffer[pos - 1] == cr {
                     continue
                 }
-
                 lastNewlineEnd = endOffset + 1
                 if lastNewlineEnd < count {
                     rowStarts.append(startOffset + lastNewlineEnd)
                 }
             }
+            guard consumed > 0 else { break }
+            offset += consumed
         }
 
         return RowBoundaries(
             rowStarts: rowStarts,
-            endsInQuote: inQuotes,
+            endsInQuote: inQuote != 0,
             lastCompleteRowEnd: startOffset + lastNewlineEnd,
         )
     }
 
-    /// Counts approximate row count in buffer using SIMD newline detection.
-    ///
-    /// Note: This is an approximation that doesn't account for quoted newlines.
-    /// Use for chunk sizing estimates, not exact counting.
-    ///
-    /// - Parameters:
-    ///   - buffer: Pointer to UTF-8 bytes.
-    ///   - count: Number of bytes to scan.
-    /// - Returns: Approximate number of newlines (LF characters).
+    /// Counts approximate row count in buffer using SIMD `AemiKernels.firstIndexOfByte` (`memchr`).
     @inline(__always)
     static func countNewlinesApprox(
         buffer: UnsafePointer<UInt8>,
         count: Int,
     ) -> Int {
+        guard count > 0 else { return 0 }
         var total = 0
         var offset = 0
-
-        // Process 64 bytes at a time using SIMD
-        while offset + 64 <= count {
-            let chunk = unsafe loadSIMD64(from: buffer.advanced(by: offset))
-            let lfVec = SIMD64<UInt8>(repeating: lf)
-            let mask = chunk .== lfVec
-
-            // Direct count - avoids bitmask conversion overhead
-            for i in 0..<64 where mask[i] {
-                total += 1
-            }
-            offset += 64
-        }
-
-        // SWAR fallback for 8-63 remaining bytes
-        while offset + 8 <= count {
-            let word = unsafe SWARUtils.load(buffer.advanced(by: offset))
-            let lfMask = SWARUtils.exactMatchMask(word, target: lf)
-            // Count high bits set (each match has 0x80 pattern)
-            total += (lfMask / 0x80).nonzeroBitCount
-            offset += 8
-        }
-
-        // Scalar fallback for remaining 0-7 bytes
         while offset < count {
-            if unsafe buffer[offset] == lf {
-                total += 1
-            }
-            offset += 1
+            let step = unsafe AemiKernels.firstIndexOfByte(base: buffer + offset, count: count - offset, needle: lf)
+            guard step < count - offset else { break }
+            total += 1
+            offset += step + 1
         }
-
         return total
     }
 
