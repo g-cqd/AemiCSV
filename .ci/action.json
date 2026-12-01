@@ -10,7 +10,8 @@
       "6.4.1"
     ],
     "matrix": [
-      "macos-debug"
+      "macos-debug",
+      "platforms"
     ]
   },
   "checks": {
