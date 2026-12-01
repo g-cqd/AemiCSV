@@ -6,6 +6,7 @@
 //  Consolidates BOM handling, field escaping, and row building.
 //
 
+import AemiKernel
 import Foundation
 
 // MARK: - CSVUtilities
@@ -344,10 +345,52 @@ enum CSVFieldEscaper: Sendable {
     /// Quotes the field if it contains delimiters, quotes, or newlines.
     /// Uses contiguous UTF-8 storage for efficient access.
     ///
-    /// - Parameters:
-    ///   - value: The string value to escape.
-    ///   - buffer: The output buffer to append to.
-    ///   - delimiter: The field delimiter byte.
+    /// Appends an escaped CSV field directly into a `ByteSink` (zero CoW checks, bulk-copying
+    /// runs between embedded quotes instead of byte-by-byte appends).
+    static func appendEscaped(_ value: String, to sink: inout ByteSink, delimiter: UInt8) {
+        var mutableValue = value
+        let handled = mutableValue.withUTF8 { utf8 -> Bool in
+            guard let base = utf8.baseAddress else { return true }
+            let count = utf8.count
+            if unsafe needsQuoting(buffer: base, count: count, delimiter: delimiter) {
+                sink.reserveAdditional(count &+ 4)
+                sink.append(quote)
+                var start = 0
+                var i = 0
+                while i < count {
+                    if unsafe base[i] == quote {
+                        if i > start { unsafe sink.append(bytes: base + start, count: i &- start) }
+                        sink.append(quote, quote)
+                        start = i &+ 1
+                    }
+                    i &+= 1
+                }
+                if count > start { unsafe sink.append(bytes: base + start, count: count &- start) }
+                sink.append(quote)
+            } else {
+                unsafe sink.append(bytes: base, count: count)
+            }
+            return true
+        }
+        if !handled {
+            var copy = Array(value.utf8)
+            copy.withUnsafeBufferPointer { utf8 in
+                guard let base = utf8.baseAddress else { return }
+                let count = utf8.count
+                if unsafe needsQuoting(buffer: base, count: count, delimiter: delimiter) {
+                    sink.append(quote)
+                    for i in 0..<count {
+                        let b = unsafe base[i]
+                        if b == quote { sink.append(quote, quote) } else { sink.append(b) }
+                    }
+                    sink.append(quote)
+                } else {
+                    unsafe sink.append(bytes: base, count: count)
+                }
+            }
+        }
+    }
+
     static func appendEscaped(_ value: String, to buffer: inout [UInt8], delimiter: UInt8) {
         // Use withContiguousStorageIfAvailable for zero-copy when possible
         var mutableValue = value

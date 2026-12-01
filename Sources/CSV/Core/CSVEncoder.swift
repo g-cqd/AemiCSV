@@ -5,6 +5,7 @@
 //  A CSV encoder that uses the Codable protocol, similar to JSONEncoder.
 //
 
+import AemiKernel
 import Foundation
 
 // MARK: - CSVEncoder
@@ -244,9 +245,9 @@ nonisolated public final class CSVEncoder: Sendable {
     /// - Returns: The encoded CSV data.
     /// - Throws: An error if encoding or decoding fails.
     public func encode<T: Encodable>(_ values: [T]) throws -> Data {
-        var buffer: [UInt8] = []
-        try encodeToBuffer(values, into: &buffer, columnOrder: Self.columnOrder(for: T.self))
-        return Data(buffer)
+        var sink = ByteSink(capacity: max(256, values.count &* 32))
+        try encodeToSink(values, into: &sink, columnOrder: Self.columnOrder(for: T.self))
+        return unsafe sink.withUnsafeBytes { buf in Data(buf) }
     }
 
     /// Encodes an array of values to a CSV string.
@@ -254,9 +255,9 @@ nonisolated public final class CSVEncoder: Sendable {
     /// - Returns: The encoded CSV string.
     /// - Throws: An error if encoding or decoding fails.
     public func encodeToString<T: Encodable>(_ values: [T]) throws -> String {
-        var buffer: [UInt8] = []
-        try encodeToBuffer(values, into: &buffer, columnOrder: Self.columnOrder(for: T.self))
-        return String(decoding: buffer, as: UTF8.self)
+        var sink = ByteSink(capacity: max(256, values.count &* 32))
+        try encodeToSink(values, into: &sink, columnOrder: Self.columnOrder(for: T.self))
+        return unsafe sink.withUnsafeBytes { buf in String(decoding: buf, as: UTF8.self) }
     }
 
     /// Encodes an array of values directly to a file URL.
@@ -382,9 +383,9 @@ nonisolated public final class CSVEncoder: Sendable {
 
     // MARK: - Internal Streaming Helpers
 
-    private func encodeToBuffer(
+    private func encodeToSink(
         _ values: [some Encodable],
-        into buffer: inout [UInt8],
+        into sink: inout ByteSink,
         columnOrder: [String]? = nil,
     ) throws {
         guard !values.isEmpty else { return }
@@ -403,22 +404,22 @@ nonisolated public final class CSVEncoder: Sendable {
                 if configuration.hasHeaders {
                     let outputHeaders = resolved.map { transformKey($0) }
                     for (i, key) in outputHeaders.enumerated() {
-                        if i > 0 { buffer.append(delimiterByte) }
-                        appendEscaped(key, to: &buffer, delimiter: delimiterByte)
+                        if i > 0 { sink.append(delimiterByte) }
+                        CSVFieldEscaper.appendEscaped(key, to: &sink, delimiter: delimiterByte)
                     }
-                    buffer.append(contentsOf: lineEndingBytes)
+                    sink.append(lineEndingBytes)
                 }
             }
 
             guard let keys = lookupKeys else { continue }
 
             for (i, key) in keys.enumerated() {
-                if i > 0 { buffer.append(delimiterByte) }
-                appendEscaped(rowData[key] ?? "", to: &buffer, delimiter: delimiterByte)
+                if i > 0 { sink.append(delimiterByte) }
+                CSVFieldEscaper.appendEscaped(rowData[key] ?? "", to: &sink, delimiter: delimiterByte)
             }
 
             if index < values.count - 1 || configuration.includesTrailingNewline {
-                buffer.append(contentsOf: lineEndingBytes)
+                sink.append(lineEndingBytes)
             }
         }
     }
@@ -461,13 +462,6 @@ nonisolated public final class CSVEncoder: Sendable {
                 try writer.write(lineEnding)
             }
         }
-    }
-
-    /// Appends an escaped field directly to the byte buffer.
-    ///
-    /// Uses SIMD acceleration for fields >= 64 bytes.
-    private func appendEscaped(_ value: String, to buffer: inout [UInt8], delimiter: UInt8) {
-        CSVFieldEscaper.appendEscaped(value, to: &buffer, delimiter: delimiter)
     }
 
     private func convertToSnakeCase(_ key: String) -> String {
