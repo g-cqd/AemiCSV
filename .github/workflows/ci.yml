@@ -223,14 +223,13 @@ jobs:
             --output-path ./docs
 
       - name: Documentation · Rename Colons (NTFS)
+        shell: bash
         run: |
-          python3 -c '
-          import os
-          for root, dirs, files in os.walk("docs", topdown=False):
-              for name in files + dirs:
-                  if ":" in name:
-                      os.rename(os.path.join(root, name), os.path.join(root, name.replace(":", "_")))
-          '
+          find docs -depth -name '*:*' -execdir bash -c '
+            for f; do
+              mv -- "$f" "${f//:/_}"
+            done
+          ' _ {} +
 
       - name: Artifacts · Upload Documentation
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
