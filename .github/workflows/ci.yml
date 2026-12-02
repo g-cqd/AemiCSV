@@ -197,28 +197,26 @@ jobs:
     name: Documentation · Validate
     # Every run builds the site, so a broken symbol link fails the change that made it; main's runs hand it to
     # Documentation · Publish.
-    runs-on: macos-26
+    runs-on: ubuntu-latest
+    container: swift:6.4.1-noble
     needs: ci
     steps:
       - name: Setup · Check Out Sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
 
-      - name: Setup · Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_${{ env.XCODE_VERSION }}.app
-
       - name: Cache · Restore SwiftPM
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .build
-          key: csvcoder-${{ github.job }}-${{ runner.os }}-${{ hashFiles('Package.swift', 'Package.resolved') }}
-          restore-keys: csvcoder-${{ github.job }}-${{ runner.os }}-
+          key: csvcoder-${{ github.job }}-${{ runner.os }}-6.4.1-${{ hashFiles('Package.swift', 'Package.resolved') }}
+          restore-keys: csvcoder-${{ github.job }}-${{ runner.os }}-6.4.1-
 
       - name: Documentation · Build
         run: |
           swift package --allow-writing-to-directory ./docs \
             generate-documentation \
-            --target CSVCoder \
+            --target CSV \
             --disable-indexing \
             --transform-for-static-hosting \
             --hosting-base-path CSVCoder \
