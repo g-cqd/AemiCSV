@@ -224,8 +224,10 @@ jobs:
 
       - name: Documentation · Rename Colons (NTFS)
         run: |
-          find docs -name '*:*' -print0 2>/dev/null | while IFS= read -r -d '' file; do
-            mv "$file" "$(echo "$file" | tr ':' '_')"
+          find docs -depth -name '*:*' -print0 2>/dev/null | while IFS= read -r -d '' file; do
+            dir="$(dirname "$file")"
+            base="$(basename "$file")"
+            mv "$file" "$dir/$(printf '%s' "$base" | tr ':' '_')"
           done || true
 
       - name: Artifacts · Upload Documentation
