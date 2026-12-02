@@ -10,8 +10,7 @@
       "6.4.1"
     ],
     "matrix": [
-      "macos-debug",
-      "platforms"
+      "macos-debug"
     ]
   },
   "checks": {
@@ -23,36 +22,8 @@
       "dispatch",
       "nightly"
     ],
-    "platforms": [
-      "push",
-      "pull-request",
-      "merge-queue",
-      "tag",
-      "dispatch",
-      "nightly"
-    ]
+    "platforms": []
   },
-  "platforms": [
-    {
-      "name": "iOS",
-      "destination": "generic/platform=iOS Simulator"
-    },
-    {
-      "name": "macOS"
-    },
-    {
-      "name": "tvOS",
-      "destination": "generic/platform=tvOS Simulator"
-    },
-    {
-      "name": "watchOS",
-      "destination": "generic/platform=watchOS Simulator"
-    },
-    {
-      "name": "visionOS",
-      "destination": "generic/platform=visionOS Simulator"
-    }
-  ],
   "quality": {
     "discipline": {}
   },
@@ -64,6 +35,20 @@
         "models": "Formal"
       },
       "after": "macos-release"
+    },
+    {
+      "id": "cross-compile",
+      "title": "Compatibility \u00b7 Apple Platforms",
+      "os": "macOS",
+      "cadence": [
+        "push",
+        "pull-request",
+        "merge-queue",
+        "tag",
+        "dispatch",
+        "nightly"
+      ],
+      "run": "bash .ci/cross-compile.sh"
     }
   ]
 }
