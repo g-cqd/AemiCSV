@@ -5,6 +5,7 @@
 //  Error types for CSV decoding.
 //
 
+import AemiText
 import Foundation
 
 // MARK: - CSVLocation
@@ -204,33 +205,9 @@ public enum CSVDecodingError: Error, LocalizedError, Sendable {
 
     // MARK: Private
 
-    /// Computes Levenshtein edit distance between two strings.
+    /// Computes Levenshtein edit distance between two strings (delegated to `AemiText.editDistance`).
     private static func editDistance(_ s1: String, _ s2: String) -> Int {
-        let a = Array(s1)
-        let b = Array(s2)
-        let m = a.count
-        let n = b.count
-
-        if m == 0 { return n }
-        if n == 0 { return m }
-
-        var prev = Array(0...n)
-        var curr = [Int](repeating: 0, count: n + 1)
-
-        for i in 1...m {
-            curr[0] = i
-            for j in 1...n {
-                let cost = a[i - 1] == b[j - 1] ? 0 : 1
-                curr[j] = min(
-                    prev[j] + 1,  // deletion
-                    curr[j - 1] + 1,  // insertion
-                    prev[j - 1] + cost,  // substitution
-                )
-            }
-            swap(&prev, &curr)
-        }
-
-        return prev[n]
+        AemiText.editDistance(Array(s1), Array(s2))
     }
 
     /// Finds similar keys using edit distance.
