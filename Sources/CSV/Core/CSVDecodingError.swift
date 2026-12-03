@@ -276,8 +276,10 @@ public enum CSVDecodingError: Error, LocalizedError, Sendable {
                 }
 
             case "Bool":
-                let boolLike = ["yes", "no", "true", "false", "1", "0", "oui", "non", "ja", "nein", "да", "нет"]
-                if boolLike.contains(lowercaseActual) {
+                // The words `.flexible` reads as booleans, which the strict decoding refused.
+                if CSVValueParser.flexibleTrueValues.contains(lowercaseActual)
+                    || CSVValueParser.flexibleFalseValues.contains(lowercaseActual)
+                {
                     return
                         "Value '\(actual)' is boolean-like. Use boolDecodingStrategy: .flexible for extended boolean values"
                 }
