@@ -19,10 +19,10 @@ let package = Package(
         )
     ],
     dependencies: [
-        .package(url: "https://github.com/g-cqd/Aemi.git", revision: "c9d567f6784b644631f69ca8625b137dadc64e9d"),
+        .package(url: "https://github.com/g-cqd/Aemi.git", revision: "5a1319456edf12d5b6d965ac8666edb01ac9b4f1"),
         .package(url: "https://github.com/swiftlang/swift-docc-plugin", from: "1.5.0"),
         .package(url: "https://github.com/google/swift-benchmark", from: "0.1.2"),
-        .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "9eb6718cca61363d93ecbaf577b1b349dfd68c59"),
+        .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "bd9ea4af3c78ead18f7d882e291e31e0be5b5ce0"),
         .package(url: "https://github.com/swiftlang/swift-syntax.git", "600.0.1"..<"700.0.0"),
     ],
     targets: [
