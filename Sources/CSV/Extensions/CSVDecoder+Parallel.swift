@@ -131,7 +131,7 @@ extension CSVDecoder {
             effectiveData = data
         }
 
-        return unsafe effectiveData.withUnsafeBytes { buffer in
+        return try unsafe effectiveData.withUnsafeBytes { buffer in
             guard let bytes = unsafe CSVUtilities.adjustedBuffer(from: buffer) else {
                 return ([:], [])
             }
@@ -142,8 +142,17 @@ extension CSVDecoder {
             var headers: [String] = []
             var headerMap: [String: Int] = [:]
             var isFirstRow = true
+            var rowIndex = 0
+            var inferredFieldCount: Int?
 
             for rowView in parser {
+                rowIndex += 1
+                try CSVRowValidation.validate(
+                    rowView,
+                    rowIndex: rowIndex,
+                    configuration: configuration,
+                    inferredFieldCount: &inferredFieldCount
+                )
                 if isFirstRow {
                     isFirstRow = false
 

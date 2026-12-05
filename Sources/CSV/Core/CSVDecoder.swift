@@ -545,9 +545,7 @@ public final class CSVDecoder: Sendable {
 
             let parser = unsafe CSVParser(buffer: bytes, delimiter: delimiter)
             var iterator = parser.makeIterator()
-            let isStrict = configuration.parsingMode == .strict
-            let expectedFieldCount = configuration.expectedFieldCount
-
+            var inferredFieldCount: Int?
             var headerMap: [String: Int]?
             // Pre-resolved column indices for the direct-decode path, populated
             // once after the header row is read.  Each entry is the index into
@@ -563,26 +561,12 @@ public final class CSVDecoder: Sendable {
             while let row = iterator.next() {
                 rowIndex += 1
 
-                // Inline strict-mode validation
-                if row.hasUnterminatedQuote {
-                    throw CSVDecodingError.parsingError("Unterminated quoted field", line: rowIndex, column: nil)
-                }
-
-                if isStrict, row.hasQuoteInUnquotedField {
-                    throw CSVDecodingError.parsingError(
-                        "Quote character in unquoted field (RFC 4180 violation)",
-                        line: rowIndex,
-                        column: nil,
-                    )
-                }
-
-                if isStrict, let expected = expectedFieldCount, row.count != expected {
-                    throw CSVDecodingError.parsingError(
-                        "Expected \(expected) fields but found \(row.count)",
-                        line: rowIndex,
-                        column: nil,
-                    )
-                }
+                try CSVRowValidation.validate(
+                    row,
+                    rowIndex: rowIndex,
+                    configuration: configuration,
+                    inferredFieldCount: &inferredFieldCount
+                )
 
                 // First row resolves headers (either as the header row or as
                 // the first data row when `hasHeaders` is false).

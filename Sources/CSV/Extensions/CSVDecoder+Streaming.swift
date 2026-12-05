@@ -120,44 +120,18 @@ extension CSVDecoder {
             var headerMap: [String: Int]?
             var rowIndex = 0
 
-            let isStrict = configuration.parsingMode == .strict
-            let expectedFieldCount = configuration.expectedFieldCount
+            var inferredFieldCount: Int?
 
             while let rowView = iterator.next() {
-                // Check for unterminated quotes (always an error)
-                if rowView.hasUnterminatedQuote {
-                    continuation.finish(
-                        throwing: CSVDecodingError.parsingError(
-                            "Unterminated quoted field",
-                            line: rowIndex + 1,
-                            column: nil,
-                        )
+                do {
+                    try CSVRowValidation.validate(
+                        rowView,
+                        rowIndex: rowIndex + 1,
+                        configuration: configuration,
+                        inferredFieldCount: &inferredFieldCount
                     )
-                    return
-                }
-
-                // Strict mode: reject quotes in unquoted fields
-                if isStrict, rowView.hasQuoteInUnquotedField {
-                    continuation.finish(
-                        throwing: CSVDecodingError.parsingError(
-                            "Quote character in unquoted field (RFC 4180 violation)",
-                            line: rowIndex + 1,
-                            column: nil,
-                        )
-                    )
-                    return
-                }
-
-                // expectedFieldCount applies in both strict and lenient modes —
-                // it expresses caller intent regardless of parsing leniency.
-                if let expected = expectedFieldCount, rowView.count != expected {
-                    continuation.finish(
-                        throwing: CSVDecodingError.parsingError(
-                            "Expected \(expected) fields but found \(rowView.count)",
-                            line: rowIndex + 1,
-                            column: nil,
-                        )
-                    )
+                } catch {
+                    continuation.finish(throwing: error)
                     return
                 }
 

@@ -86,32 +86,12 @@ struct CSVRowStreamProducer: Sendable {
             rowIndex += 1
 
             let isStrict = configuration.parsingMode == .strict
-
-            if view.hasUnterminatedQuote {
-                throw CSVDecodingError.parsingError(
-                    "Unterminated quoted field",
-                    line: rowIndex,
-                    column: nil,
-                )
-            }
-
-            if isStrict, view.hasQuoteInUnquotedField {
-                throw CSVDecodingError.parsingError(
-                    "Quote character in unquoted field (RFC 4180 violation)",
-                    line: rowIndex,
-                    column: nil,
-                )
-            }
-
-            // expectedFieldCount applies in BOTH lenient and strict modes —
-            // setting it expresses intent, so a mismatch is always an error.
-            if let expected = configuration.expectedFieldCount, view.count != expected {
-                throw CSVDecodingError.parsingError(
-                    "Expected \(expected) fields but found \(view.count)",
-                    line: rowIndex,
-                    column: nil,
-                )
-            }
+            try CSVRowValidation.validate(
+                view,
+                rowIndex: rowIndex,
+                configuration: configuration,
+                inferredFieldCount: &inferredFieldCount
+            )
 
             var fields: [String] = []
             fields.reserveCapacity(view.count)
@@ -131,6 +111,7 @@ struct CSVRowStreamProducer: Sendable {
     private let effectiveEncoding: String.Encoding
     private var offset: Int = -1  // -1 sentinel: BOM-skip pending
     private var rowIndex: Int = 0
+    private var inferredFieldCount: Int?
 
     /// Materialises a single field from the row view, enforcing strict-mode.
     ///
