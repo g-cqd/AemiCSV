@@ -1,6 +1,22 @@
-# CSVCoder
+# AemiCSV
 
-A Swift CSV encoder/decoder using the `Codable` protocol, similar to `JSONEncoder`/`JSONDecoder`.
+A SIMD-accelerated, `Codable`-based CSV encoder and decoder for Swift 6 (library product `CSV`, with `CSVCoder` compatibility naming) — streaming, parallel, and macro-assisted (`@CSVRow`, `@CSVColumn`).
+
+## Quick Start
+
+```swift
+import CSV
+
+struct User: Codable, Sendable {
+    let name: String
+    let email: String
+}
+
+let users = try CSVDecoder().decode([User].self, from: csvData)
+let encoded = try CSVEncoder().encode(users)
+```
+
+Full API documentation is published at **[g-cqd.github.io/AemiCSV](https://g-cqd.github.io/AemiCSV/)**.
 
 ## Features
 
@@ -31,7 +47,7 @@ A Swift CSV encoder/decoder using the `Codable` protocol, similar to `JSONEncode
 
 ### Swift Package Manager
 
-Add CSVCoder to your `Package.swift`:
+Add `AemiCSV` to your `Package.swift`:
 
 ```swift
 dependencies: [
