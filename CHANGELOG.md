@@ -5,6 +5,14 @@ All notable changes to CSVCoder will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-06
+
+### Added
+
+- `CSVDecoder.decode(_:from:)` and `decode(from:)` overloads that read a borrowed `RawSpan`, and
+  `CSVEncoder.encode(_:into:)`, which hands the encoded bytes to a closure as a borrowed `RawSpan`. Both
+  run on macOS 15 and later.
+
 ## [1.0.1] - 2026-10-24
 
 ### Fixed
