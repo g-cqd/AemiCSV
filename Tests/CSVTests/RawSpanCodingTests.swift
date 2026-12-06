@@ -27,7 +27,7 @@ struct RawSpanCodingTests {
     @Test func `decode via RawSpan rejects malformed unclosed quote`() {
         let bad = Array("id,name,active\n1,\"unterminated,true\n".utf8)
         _ = bad.withUnsafeBytes { raw in
-            #expect(throws: (any Error).self) {
+            #expect(throws: CSVDecodingError.self) {
                 _ = try CSVDecoder().decode([Row].self, from: RawSpan(_unsafeBytes: raw))
             }
         }
