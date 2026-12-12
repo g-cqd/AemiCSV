@@ -80,7 +80,7 @@ struct SIMDScanner: Sendable {
         let lastCompleteRowEnd: Int
     }
 
-    /// Streams structural byte positions via `CAemiKernels/adf_csv_stage1` (64B NEON / AVX2 / SSE2),
+    /// Streams structural byte positions via `CAemiKernels/aemi_csv_stage1` (64B NEON / AVX2 / SSE2),
     /// returning whether scanning ended inside an open quote.
     @inline(__always)
     private static func forEachStage1(
