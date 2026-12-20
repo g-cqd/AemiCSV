@@ -7,27 +7,25 @@ struct HardwareInfo: Sendable {
 
         // CPU Model
         var cpuModel = "Unknown"
-        var size = 0
-        sysctlbyname("machdep.cpu.brand_string", nil, &size, nil, 0)
-        if size > 0 {
-            var buffer = [UInt8](repeating: 0, count: size)
-            sysctlbyname("machdep.cpu.brand_string", &buffer, &size, nil, 0)
-            if let nullIndex = buffer.firstIndex(of: 0) {
-                cpuModel = String(decoding: buffer[..<nullIndex], as: UTF8.self)
-            } else {
-                cpuModel = String(decoding: buffer, as: UTF8.self)
-            }
-        }
-
-        // Performance cores
         var perfCores: Int32 = 0
-        var perfCoresSize = MemoryLayout<Int32>.size
-        sysctlbyname("hw.perflevel0.physicalcpu", &perfCores, &perfCoresSize, nil, 0)
-
-        // Efficiency cores
         var effCores: Int32 = 0
-        var effCoresSize = MemoryLayout<Int32>.size
-        sysctlbyname("hw.perflevel1.physicalcpu", &effCores, &effCoresSize, nil, 0)
+        #if canImport(Darwin)
+            var size = 0
+            sysctlbyname("machdep.cpu.brand_string", nil, &size, nil, 0)
+            if size > 0 {
+                var buffer = [UInt8](repeating: 0, count: size)
+                sysctlbyname("machdep.cpu.brand_string", &buffer, &size, nil, 0)
+                if let nullIndex = buffer.firstIndex(of: 0) {
+                    cpuModel = String(decoding: buffer[..<nullIndex], as: UTF8.self)
+                } else {
+                    cpuModel = String(decoding: buffer, as: UTF8.self)
+                }
+            }
+            var perfCoresSize = MemoryLayout<Int32>.size
+            sysctlbyname("hw.perflevel0.physicalcpu", &perfCores, &perfCoresSize, nil, 0)
+            var effCoresSize = MemoryLayout<Int32>.size
+            sysctlbyname("hw.perflevel1.physicalcpu", &effCores, &effCoresSize, nil, 0)
+        #endif
 
         // Swift version from compiler
         #if swift(>=6.2)
