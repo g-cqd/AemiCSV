@@ -437,6 +437,18 @@ enum CSVFieldEscaper: Sendable {
         }
     }
 
+    /// Neutralizes leading spreadsheet formula-triggering bytes (`=`, `+`, `-`, `@`, `\t`, `\r`, `|`)
+    /// by prefixing a single quote (`'`) per OWASP CSV Injection guidance (CWE-1236).
+    static func neutralizeFormula(_ value: String) -> String {
+        guard let first = value.utf8.first else { return value }
+        switch first {
+            case 0x3D, 0x2B, 0x2D, 0x40, 0x09, 0x0D, 0x7C:  // = + - @ \t \r |
+                return "'" + value
+            default:
+                return value
+        }
+    }
+
     /// Escapes a field value for CSV output per RFC 4180.
     ///
     /// Returns a quoted string if the value contains special characters.

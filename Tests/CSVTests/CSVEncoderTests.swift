@@ -455,4 +455,32 @@ struct CSVEncoderTests {
         #expect(rows[1].contains("First"))
         #expect(rows[2].contains("Second"))
     }
+
+    @Test("Opt-in neutralizesSpreadsheetFormulas guards CWE-1236 formula injection while default preserves RFC 4180")
+    func spreadsheetFormulaNeutralization() throws {
+        struct Cell: Codable {
+            let label: String
+            let value: String
+        }
+        let rows = [
+            Cell(label: "=CMD", value: "=HYPERLINK(\"http://evil\")"),
+            Cell(label: "+sum", value: "-1+1"),
+            Cell(label: "@at", value: "\tindented"),
+            Cell(label: "normal", value: "hello"),
+        ]
+
+        // Default: exact RFC 4180 output (no prefixing).
+        let defaultCSV = try CSVEncoder().encodeToString(rows)
+        #expect(defaultCSV.contains("=CMD,"))
+        #expect(!defaultCSV.contains("'=CMD"))
+
+        // Hardened export: prefixes dangerous leading formula bytes with `'`.
+        var safeConfig = CSVEncoder.Configuration()
+        safeConfig.neutralizesSpreadsheetFormulas = true
+        let safeCSV = try CSVEncoder(configuration: safeConfig).encodeToString(rows)
+        #expect(safeCSV.contains("'=CMD,"))
+        #expect(safeCSV.contains("'+sum,'-1+1"))
+        #expect(safeCSV.contains("'@at,'\tindented"))
+        #expect(safeCSV.contains("normal,hello"))
+    }
 }

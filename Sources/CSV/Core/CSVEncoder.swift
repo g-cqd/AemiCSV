@@ -95,6 +95,7 @@ nonisolated public final class CSVEncoder: Sendable {
             lineEnding: LineEnding = .lf,
             nestedTypeEncodingStrategy: NestedTypeEncodingStrategy = .error,
             includesTrailingNewline: Bool = false,
+            neutralizesSpreadsheetFormulas: Bool = false,
         ) {
             precondition(delimiter.asciiValue != nil, "CSV delimiter must be an ASCII character, got '\(delimiter)'")
             self.delimiter = delimiter
@@ -107,6 +108,7 @@ nonisolated public final class CSVEncoder: Sendable {
             self.lineEnding = lineEnding
             self.nestedTypeEncodingStrategy = nestedTypeEncodingStrategy
             self.includesTrailingNewline = includesTrailingNewline
+            self.neutralizesSpreadsheetFormulas = neutralizesSpreadsheetFormulas
         }
 
         // MARK: Public
@@ -151,6 +153,11 @@ nonisolated public final class CSVEncoder: Sendable {
         ///
         /// Default is false.
         public var includesTrailingNewline: Bool
+
+        /// Prefixes formula-triggering cells (`=`, `+`, `-`, `@`, `\t`, `\r`, `|`) with `'` (CWE-1236).
+        ///
+        /// Defaults to `false` to preserve exact RFC 4180 round-trips.
+        public var neutralizesSpreadsheetFormulas: Bool
     }
 
     /// Strategies for encoding nested Codable types.
@@ -372,11 +379,12 @@ nonisolated public final class CSVEncoder: Sendable {
 
     // MARK: - Field Escaping
 
-    /// Escapes a field value for CSV output per RFC 4180.
+    /// Escapes a field value for CSV output per RFC 4180 (and optional CWE-1236 formula neutralization).
     ///
     /// Quotes fields containing delimiters, quotes, or newlines.
     func escapeField(_ value: String) -> String {
-        CSVFieldEscaper.escapeField(value, delimiter: configuration.delimiter)
+        let safe = configuration.neutralizesSpreadsheetFormulas ? CSVFieldEscaper.neutralizeFormula(value) : value
+        return CSVFieldEscaper.escapeField(safe, delimiter: configuration.delimiter)
     }
 
     // MARK: Private
@@ -393,6 +401,7 @@ nonisolated public final class CSVEncoder: Sendable {
         var lookupKeys: [String]?
         let delimiterByte = configuration.delimiter.asciiValue ?? 0x2C
         let lineEndingBytes = Array(configuration.lineEnding.rawValue.utf8)
+        let neutralize = configuration.neutralizesSpreadsheetFormulas
 
         for (index, value) in values.enumerated() {
             let (rowData, encodedKeys) = try encodeValue(value)
@@ -405,7 +414,8 @@ nonisolated public final class CSVEncoder: Sendable {
                     let outputHeaders = resolved.map { transformKey($0) }
                     for (i, key) in outputHeaders.enumerated() {
                         if i > 0 { sink.append(delimiterByte) }
-                        CSVFieldEscaper.appendEscaped(key, to: &sink, delimiter: delimiterByte)
+                        let field = neutralize ? CSVFieldEscaper.neutralizeFormula(key) : key
+                        CSVFieldEscaper.appendEscaped(field, to: &sink, delimiter: delimiterByte)
                     }
                     sink.append(lineEndingBytes)
                 }
@@ -415,7 +425,9 @@ nonisolated public final class CSVEncoder: Sendable {
 
             for (i, key) in keys.enumerated() {
                 if i > 0 { sink.append(delimiterByte) }
-                CSVFieldEscaper.appendEscaped(rowData[key] ?? "", to: &sink, delimiter: delimiterByte)
+                let raw = rowData[key] ?? ""
+                let field = neutralize ? CSVFieldEscaper.neutralizeFormula(raw) : raw
+                CSVFieldEscaper.appendEscaped(field, to: &sink, delimiter: delimiterByte)
             }
 
             if index < values.count - 1 || configuration.includesTrailingNewline {
