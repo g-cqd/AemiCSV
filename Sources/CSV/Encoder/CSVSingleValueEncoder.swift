@@ -5,8 +5,8 @@
 //  Implements single value encoding for CSV fields.
 //
 
+import AemiKernel
 import Foundation
-import Synchronization
 
 // MARK: - CSVSingleValueEncoder
 
@@ -261,5 +261,5 @@ nonisolated final class CSVEncodingStorage: Sendable {
         var orderedKeys: [String] = []
     }
 
-    private let state = Mutex(State())
+    private let state = Lock(State())
 }

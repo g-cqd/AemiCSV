@@ -6,8 +6,8 @@
 //  Eliminates duplication between CSVRowEncoder and CSVSingleValueEncoder.
 //
 
+import AemiKernel
 import Foundation
-import Synchronization
 
 // MARK: - CSVValueFormatter
 
@@ -119,8 +119,8 @@ enum CSVValueFormatter {
 /// independently. The copy cost is a small fraction of fresh init —
 /// the ICU pattern is reused.
 enum FormatterCache {
-    private static let dateCache = Mutex<[String: DateFormatter]>([:])
-    private static let formatDateAutoupdatingCache = Mutex<[String: DateFormatter]>([:])
+    private static let dateCache = Lock<[String: DateFormatter]>([:])
+    private static let formatDateAutoupdatingCache = Lock<[String: DateFormatter]>([:])
 
     static func dateFormatter(for format: String) -> DateFormatter {
         let template = dateCache.withLock { cache -> DateFormatter in

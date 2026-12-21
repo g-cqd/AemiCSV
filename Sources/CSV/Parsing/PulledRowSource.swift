@@ -5,8 +5,8 @@
 //  Decodes rows only when the consumer asks for them.
 //
 
+import AemiKernel
 import Foundation
-import Synchronization
 
 /// Decodes rows from a CSV file one pull at a time, for `AsyncThrowingStream(unfolding:)`.
 ///
@@ -21,7 +21,7 @@ final class PulledRowSource<T: Decodable & Sendable>: Sendable {
 
     init(url: URL, configuration: CSVDecoder.Configuration) {
         self.configuration = configuration
-        state = Mutex(State(url: url, processor: StreamingRowProcessor<T>(configuration: configuration)))
+        state = Lock(State(url: url, processor: StreamingRowProcessor<T>(configuration: configuration)))
     }
 
     // MARK: Internal
@@ -91,5 +91,5 @@ final class PulledRowSource<T: Decodable & Sendable>: Sendable {
     }
 
     private let configuration: CSVDecoder.Configuration
-    private let state: Mutex<State>
+    private let state: Lock<State>
 }
