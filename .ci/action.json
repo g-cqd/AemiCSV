@@ -81,5 +81,16 @@
       "triple": "arm64-apple-xros2.0",
       "target": "CSVCoder"
     }
-  ]
+  ],
+  "hooks": {
+    "prePush": [
+      "quality",
+      "debug"
+    ],
+    "commitMessage": {
+      "pattern": "^(feat|fix|perf|refactor|test|docs|chore|build|ci|style|revert)(\\(.+\\))?:\\s.+",
+      "error": "Commit message must follow Conventional Commits format: <type>(<optional scope>): <subject>",
+      "base": "origin/main"
+    }
+  }
 }
