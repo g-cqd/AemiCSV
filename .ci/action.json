@@ -22,7 +22,14 @@
       "dispatch",
       "nightly"
     ],
-    "platforms": []
+    "platforms": [
+      "push",
+      "pull-request",
+      "merge-queue",
+      "tag",
+      "dispatch",
+      "nightly"
+    ]
   },
   "quality": {
     "discipline": {}
@@ -30,25 +37,49 @@
   "commands": [
     {
       "id": "tla-models",
-      "title": "Verification \u00b7 TLA+ Models",
+      "title": "Verification · TLA+ Models",
       "tla": {
         "models": "Formal"
       },
       "after": "macos-release"
+    }
+  ],
+  "platforms": [
+    {
+      "name": "iOS",
+      "sdk": "iphoneos",
+      "triple": "arm64-apple-ios18.0",
+      "target": "CSVCoder"
     },
     {
-      "id": "cross-compile",
-      "title": "Compatibility \u00b7 Apple Platforms",
-      "os": "macOS",
-      "cadence": [
-        "push",
-        "pull-request",
-        "merge-queue",
-        "tag",
-        "dispatch",
-        "nightly"
-      ],
-      "run": "bash .ci/cross-compile.sh"
+      "name": "tvOS",
+      "sdk": "appletvos",
+      "triple": "arm64-apple-tvos18.0",
+      "target": "CSVCoder"
+    },
+    {
+      "name": "watchOS (arm64_32)",
+      "sdk": "watchos",
+      "triple": "arm64_32-apple-watchos11.0",
+      "target": "CSVCoder"
+    },
+    {
+      "name": "watchOS (armv7k)",
+      "sdk": "watchos",
+      "triple": "armv7k-apple-watchos11.0",
+      "target": "CSVCoder"
+    },
+    {
+      "name": "watchOS (arm64)",
+      "sdk": "watchos",
+      "triple": "arm64-apple-watchos11.0",
+      "target": "CSVCoder"
+    },
+    {
+      "name": "visionOS",
+      "sdk": "xros",
+      "triple": "arm64-apple-xros2.0",
+      "target": "CSVCoder"
     }
   ]
 }
