@@ -373,7 +373,7 @@ enum CSVFieldEscaper: Sendable {
             return true
         }
         if !handled {
-            var copy = Array(value.utf8)
+            let copy = Array(value.utf8)
             copy.withUnsafeBufferPointer { utf8 in
                 guard let base = utf8.baseAddress else { return }
                 let count = utf8.count

@@ -252,9 +252,8 @@ nonisolated public final class CSVEncoder: Sendable {
     /// - Returns: The encoded CSV data.
     /// - Throws: An error if encoding or decoding fails.
     public func encode<T: Encodable>(_ values: [T]) throws -> Data {
-        var sink = ByteSink(capacity: max(256, values.count &* 32))
-        try encodeToSink(values, into: &sink, columnOrder: Self.columnOrder(for: T.self))
-        return unsafe sink.withUnsafeBytes { buf in Data(buf) }
+        let sink = try encodedSink(for: values)
+        return unsafe sink.withUnsafeBytes { buf in unsafe Data(buf) }
     }
 
     /// Encodes an array of values to a CSV string.
@@ -262,9 +261,14 @@ nonisolated public final class CSVEncoder: Sendable {
     /// - Returns: The encoded CSV string.
     /// - Throws: An error if encoding or decoding fails.
     public func encodeToString<T: Encodable>(_ values: [T]) throws -> String {
+        let sink = try encodedSink(for: values)
+        return unsafe sink.withUnsafeBytes { buf in unsafe String(decoding: buf, as: UTF8.self) }
+    }
+
+    private func encodedSink<T: Encodable>(for values: [T]) throws -> ByteSink {
         var sink = ByteSink(capacity: max(256, values.count &* 32))
         try encodeToSink(values, into: &sink, columnOrder: Self.columnOrder(for: T.self))
-        return unsafe sink.withUnsafeBytes { buf in String(decoding: buf, as: UTF8.self) }
+        return sink
     }
 
     /// Encodes an array of values directly to a file URL.
