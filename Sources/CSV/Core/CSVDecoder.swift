@@ -113,6 +113,8 @@ public final class CSVDecoder: Sendable {
             columnMapping: [String: String] = [:],
             indexMapping: [Int: String] = [:],
             parsingMode: ParsingMode = .lenient,
+            quotingStrategy: CSVParser.QuotingStrategy = .rfc4180,
+            skipLeadingLines: Int = 0,
             expectedFieldCount: Int? = nil,
             nestedTypeDecodingStrategy: NestedTypeDecodingStrategy = .error,
         ) {
@@ -128,6 +130,8 @@ public final class CSVDecoder: Sendable {
             self.columnMapping = columnMapping
             self.indexMapping = indexMapping
             self.parsingMode = parsingMode
+            self.quotingStrategy = quotingStrategy
+            self.skipLeadingLines = skipLeadingLines
             self.expectedFieldCount = expectedFieldCount
             self.nestedTypeDecodingStrategy = nestedTypeDecodingStrategy
         }
@@ -196,6 +200,12 @@ public final class CSVDecoder: Sendable {
 
         /// The parsing mode for RFC 4180 compliance.
         public var parsingMode: ParsingMode
+
+        /// Strategy controlling how leading double quotes are handled during field scanning.
+        public var quotingStrategy: CSVParser.QuotingStrategy
+
+        /// Number of leading preamble lines to skip before headers/data (e.g. metadata lines in government CSVs).
+        public var skipLeadingLines: Int
 
         /// Expected field count per row for strict mode validation.
         ///
@@ -543,7 +553,11 @@ public final class CSVDecoder: Sendable {
             guard let bytes = unsafe CSVUtilities.adjustedBuffer(from: buffer) else { return [] }
             let delimiter = configuration.delimiter.asciiValue ?? 0x2C
 
-            let parser = unsafe CSVParser(buffer: bytes, delimiter: delimiter)
+            let parser = unsafe CSVParser(
+                buffer: bytes,
+                delimiter: delimiter,
+                quotingStrategy: configuration.quotingStrategy,
+            )
             var iterator = parser.makeIterator()
             var inferredFieldCount: Int?
             var headerMap: [String: Int]?
@@ -554,11 +568,16 @@ public final class CSVDecoder: Sendable {
             var directColumnIndices: [Int]?
             var results: [T] = []
             var rowIndex = 0
+            var skipped = 0
 
             // Fused parse + validate + decode loop.  Each row view exists only
             // for the duration of one iteration, so we never hold every row's
             // metadata in memory simultaneously.
             while let row = iterator.next() {
+                if skipped < configuration.skipLeadingLines {
+                    skipped += 1
+                    continue
+                }
                 rowIndex += 1
 
                 try CSVRowValidation.validate(

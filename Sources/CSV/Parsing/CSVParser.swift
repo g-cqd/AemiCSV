@@ -64,6 +64,21 @@ import Foundation
 /// the underlying buffer and must be used within the same isolation context.
 @safe
 public struct CSVParser: Sequence {
+    // MARK: Nested Types
+
+    /// Controls how double quotes (`"`) are interpreted when scanning fields.
+    public enum QuotingStrategy: Sendable, Equatable {
+        /// Standard RFC 4180 quoting (default): fields starting with `"` may span multiple lines and escape quotes as `""`.
+        case rfc4180
+        /// Disables quoting completely: `"` is treated as an ordinary data byte. Ideal for pipe/tab-delimited feeds
+        /// that never quote fields and may contain stray unmatched quotes.
+        case disabled
+        /// Lenient single-line quoting: if a field begins with `"` and has a valid closing `"` before the end of the
+        /// line (followed by delimiter, CR, LF, or EOF), parse as quoted; otherwise fall back to unquoted scanning
+        /// so an unclosed leading quote never swallows subsequent rows.
+        case lenientLineScoped
+    }
+
     // MARK: Lifecycle
 
     /// Creates a parser for the given buffer with the specified delimiter.
@@ -72,15 +87,18 @@ public struct CSVParser: Sequence {
     ///   - buffer: A pointer to UTF-8 encoded CSV data. The buffer must remain
     ///     valid for the lifetime of the parser and any ``CSVRowView`` instances it produces.
     ///   - delimiter: The ASCII byte value of the field delimiter (e.g., `0x2C` for comma).
+    ///   - quotingStrategy: How leading double quotes are handled (default `.rfc4180`).
     ///
-    /// - Warning: Prefer using ``parse(data:delimiter:body:)`` unless you need
+    /// - Warning: Prefer using ``parse(data:delimiter:quotingStrategy:body:)`` unless you need
     ///   manual buffer lifetime management.
     public init(
         buffer: UnsafeBufferPointer<UInt8>,
         delimiter: UInt8,
+        quotingStrategy: QuotingStrategy = .rfc4180,
     ) {
         unsafe self.buffer = unsafe buffer
         self.delimiter = delimiter
+        self.quotingStrategy = quotingStrategy
     }
 
     // MARK: Public
@@ -168,6 +186,9 @@ public struct CSVParser: Sequence {
     /// The ASCII byte value of the field delimiter (default: comma `0x2C`).
     public let delimiter: UInt8
 
+    /// Strategy controlling how double quotes are handled.
+    public let quotingStrategy: QuotingStrategy
+
     /// Safely parses CSV data within a closure scope, ensuring buffer validity.
     ///
     /// This ensures the parser's underlying buffer remains valid during iteration.
@@ -175,17 +196,20 @@ public struct CSVParser: Sequence {
     /// - Parameters:
     ///   - data: The CSV data to parse.
     ///   - delimiter: The field delimiter (default comma).
+    ///   - quotingStrategy: How leading double quotes are handled (default `.rfc4180`).
     ///   - body: A closure that receives the parser.
     /// - Returns: The result of the body closure.
     public static func parse<R>(
         data: Data,
         delimiter: UInt8 = 0x2C,
+        quotingStrategy: QuotingStrategy = .rfc4180,
         body: (CSVParser) throws -> R,
     ) rethrows -> R {
         try unsafe data.withUnsafeBytes { buffer in
             let parser = unsafe CSVParser(
                 buffer: buffer.bindMemory(to: UInt8.self),
                 delimiter: delimiter,
+                quotingStrategy: quotingStrategy,
             )
             return try body(parser)
         }
@@ -241,10 +265,46 @@ public struct CSVParser: Sequence {
             return makeEmptyFieldResult(at: startOffset)
         }
 
-        guard unsafe buffer[startOffset] == CSVParser.quote else {
-            return parseUnquotedField(from: startOffset, count: count)
+        switch quotingStrategy {
+            case .disabled:
+                return parseUnquotedField(from: startOffset, count: count)
+            case .rfc4180:
+                guard unsafe buffer[startOffset] == CSVParser.quote else {
+                    return parseUnquotedField(from: startOffset, count: count)
+                }
+                return parseQuotedField(from: startOffset, count: count)
+            case .lenientLineScoped:
+                guard unsafe buffer[startOffset] == CSVParser.quote else {
+                    return parseUnquotedField(from: startOffset, count: count)
+                }
+                if hasClosingQuoteOnLine(from: startOffset + 1, count: count) {
+                    return parseQuotedField(from: startOffset, count: count)
+                }
+                return parseUnquotedField(from: startOffset, count: count)
         }
-        return parseQuotedField(from: startOffset, count: count)
+    }
+
+    /// Checks whether a quote opened before `contentStart` closes cleanly before the next line break.
+    private func hasClosingQuoteOnLine(from contentStart: Int, count: Int) -> Bool {
+        var cursor = contentStart
+        while cursor < count {
+            let byte = unsafe buffer[cursor]
+            if byte == CSVParser.lf || byte == CSVParser.cr {
+                return false
+            }
+            if byte == CSVParser.quote {
+                if cursor + 1 < count, unsafe buffer[cursor + 1] == CSVParser.quote {
+                    cursor += 2
+                    continue
+                }
+                let nextIdx = cursor + 1
+                if nextIdx >= count { return true }
+                let after = unsafe buffer[nextIdx]
+                return after == delimiter || after == CSVParser.lf || after == CSVParser.cr
+            }
+            cursor += 1
+        }
+        return false
     }
 
     // MARK: Private
