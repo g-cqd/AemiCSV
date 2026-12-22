@@ -2,7 +2,7 @@
   "project": {
     "linux": false,
     "schemes": [
-      "CSVCoder"
+      "CSV"
     ]
   },
   "swift": {
@@ -49,37 +49,37 @@
       "name": "iOS",
       "sdk": "iphoneos",
       "triple": "arm64-apple-ios18.0",
-      "target": "CSVCoder"
+      "target": "CSV"
     },
     {
       "name": "tvOS",
       "sdk": "appletvos",
       "triple": "arm64-apple-tvos18.0",
-      "target": "CSVCoder"
+      "target": "CSV"
     },
     {
       "name": "watchOS (arm64_32)",
       "sdk": "watchos",
       "triple": "arm64_32-apple-watchos11.0",
-      "target": "CSVCoder"
+      "target": "CSV"
     },
     {
       "name": "watchOS (armv7k)",
       "sdk": "watchos",
       "triple": "armv7k-apple-watchos11.0",
-      "target": "CSVCoder"
+      "target": "CSV"
     },
     {
       "name": "watchOS (arm64)",
       "sdk": "watchos",
       "triple": "arm64-apple-watchos11.0",
-      "target": "CSVCoder"
+      "target": "CSV"
     },
     {
       "name": "visionOS",
       "sdk": "xros",
       "triple": "arm64-apple-xros2.0",
-      "target": "CSVCoder"
+      "target": "CSV"
     }
   ],
   "hooks": {
